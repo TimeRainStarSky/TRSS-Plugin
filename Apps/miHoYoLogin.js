@@ -128,7 +128,8 @@ async function exchangeToken(stoken, mid, dstTokenType) {
 function buildMysCookie({ uid, mid, ltoken, cookieToken, extras = [] }) {
   const parts = []
   if (ltoken) {
-    if (ltoken.startsWith("v2_")) parts.push(`ltoken_v2=${ltoken}`, `ltuid_v2=${uid}`, `ltmid_v2=${mid}`)
+    if (ltoken.startsWith("v2_"))
+      parts.push(`ltoken_v2=${ltoken}`, `ltuid_v2=${uid}`, `ltmid_v2=${mid}`)
     else parts.push(`ltoken=${ltoken}`, `ltuid=${uid}`)
   }
   if (cookieToken) {
@@ -316,7 +317,7 @@ export class miHoYoLogin extends plugin {
         cookieToken,
         extras: res.data.login_ticket ? [`login_ticket=${res.data.login_ticket}`] : [],
       }),
-      `stoken=${stoken};stuid=${uid};mid=${mid}`,
+      `ltoken=${ltoken};stoken=${stoken};stuid=${uid};mid=${mid}`,
     ]
     for (const i of cookie) this.makeMessage(i)
     if (this.e.isPrivate)
@@ -445,7 +446,6 @@ export class miHoYoLogin extends plugin {
     }
     Running[this.e.user_id] = false
 
-    const cookie = []
     try {
       if (!(res.data?.tokens && res.data?.user_info))
         return this.reply(errorTips, true, { recallMsg: 60 })
@@ -458,9 +458,8 @@ export class miHoYoLogin extends plugin {
         mid = res.data.user_info.mid
       if (!(uid && token && mid)) return this.reply(errorTips, true, { recallMsg: 60 })
       // v2 类型 stoken 必须携带 mid，否则换票接口无法校验
-      if (String(token).startsWith("v2_") && !mid) return this.reply(errorTips, true, { recallMsg: 60 })
-
-      cookie.push(`stoken=${token};stuid=${uid};mid=${mid}`)
+      if (String(token).startsWith("v2_") && !mid)
+        return this.reply(errorTips, true, { recallMsg: 60 })
 
       const ltRes = await exchangeToken(token, mid, 2)
       logger.mark(`${this.e.logFnc} ${logger.blue(JSON.stringify(ltRes))}`)
@@ -478,27 +477,28 @@ export class miHoYoLogin extends plugin {
         return this.reply(errorTips, true, { recallMsg: 60 })
       }
 
-      cookie.push(
+      const cookie = [
         buildMysCookie({
           uid,
           mid,
           ltoken,
           cookieToken,
         }),
-      )
+        `ltoken=${ltoken};stoken=${token};stuid=${uid};mid=${mid}`,
+      ]
+
+      for (const i of cookie) this.makeMessage(i)
+      if (this.e.isPrivate)
+        this.reply(
+          await Bot.makeForwardArray([
+            "登录完成，以下分别是 Cookie 和 Stoken，将会自动绑定",
+            ...cookie,
+          ]),
+        )
     } catch (err) {
       logger.error(this.e.logFnc, err)
       return this.reply(errorTips, true, { recallMsg: 60 })
     }
-
-    for (const i of cookie) this.makeMessage(i)
-    if (this.e.isPrivate)
-      this.reply(
-        await Bot.makeForwardArray([
-          "登录完成，以下分别是 Cookie 和 Stoken，将会自动绑定",
-          ...cookie,
-        ]),
-      )
   }
 
   async HyperionLogin() {
